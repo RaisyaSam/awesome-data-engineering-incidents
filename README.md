@@ -1,18 +1,18 @@
-# Your pipeline succeeded.<br>Your data is wrong.<br>What happens next?
+![Awesome Data Engineering Incidents by Raisya Sam · Interactive troubleshooting and recovery labs](website/social-preview.png)
+
+# Awesome Data Engineering Incidents
+
+**Your pipeline succeeded. Your data is wrong. What happens next?**
+
+I built 12 interactive labs to practise investigating data failures across industries. In one retail simulation, Airflow reports success and all four sales files arrive, yet 250 records are missing. You can trace the gap, repair the data and replay the batch to check for duplicates.
+
+[Open the live library](https://raisyasam.github.io/awesome-data-engineering-incidents/) · [Try You’re On Call](https://raisyasam.github.io/awesome-data-engineering-incidents/#on-call) · [Run locally](#quick-start) · [Incident directory](#incident-directory) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
 
 [![Validate incident library](https://github.com/RaisyaSam/awesome-data-engineering-incidents/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/RaisyaSam/awesome-data-engineering-incidents/actions/workflows/validate.yml)
 
-**Awesome Data Engineering Incidents** · An open collection of reproducible failures, investigation techniques and recovery strategies by [Raisya Sam](https://github.com/RaisyaSam).
-
-Break a pipeline. Investigate the evidence. Find the root cause. Fix it. Prove that it stays fixed.
-
-**[Open the live library](https://raisyasam.github.io/awesome-data-engineering-incidents/)** · **[Try You’re On Call](https://raisyasam.github.io/awesome-data-engineering-incidents/#on-call)** · [Run locally](#quick-start) · [Incident directory](#incident-directory) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
-
-![Incident Lab showing the regional sales challenge, filters and incident directory](assets/library.png)
-
-All 12 cases are **fictional simulations** using synthetic data. Each comes with a broken job, diagnostic SQL, a correction, a bounded replay and a regression test. You can investigate entirely in Markdown, run the CLI offline after installation or use the browser playground.
-
 ## Quick start
+
+All cases use **synthetic data**. Each includes a broken job, diagnostic SQL, a correction, a bounded replay and a regression test. Follow the investigation in Markdown, run the CLI offline after installation or use the browser playground.
 
 Use Git, Python 3.12 and Make on macOS or Linux. Clone the repository and install the CLI in its own virtual environment. If you already have a checkout, start with `make setup`.
 
@@ -48,6 +48,8 @@ incident-lab test --all
 ```
 
 ### Interactive website
+
+![Incident Lab showing the regional sales challenge, filters and incident directory](assets/library.png)
 
 [Start the on-call investigation](https://raisyasam.github.io/awesome-data-engineering-incidents/#on-call) or [open the SQL playground](https://raisyasam.github.io/awesome-data-engineering-incidents/#DE-006). The SQL engine loads on the first query. For a text-only alternative, [investigate in this README](#on-call).
 
@@ -227,4 +229,4 @@ Have another failure pattern? [Submit an original simulation](CONTRIBUTING.md) o
 
 Small deterministic fixtures make a failure inspectable. They do not measure production throughput. The SQL models simplify infrastructure. Optional single-machine companions cover Kafka, Airflow and Spark. There is no managed cloud execution. Never use operational credentials, logs or customer data. Review code before running a contribution.
 
-Maintained by **Raisya Sam** · [MIT licence](LICENSE) · [Changes](CHANGELOG.md) · [Third-party notices](docs/notices.md)
+Maintained by [Raisya Sam](https://github.com/RaisyaSam) · [MIT licence](LICENSE) · [Changes](CHANGELOG.md) · [Third-party notices](docs/notices.md)
