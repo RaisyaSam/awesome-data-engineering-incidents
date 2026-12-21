@@ -23,3 +23,26 @@ jobs:
           node-version: "24"
       - run: make build
       - run: node_modules/.bin/prettier --check website/*.js website/*.css website/index.html scripts/*.mjs
+      - name: Package the static site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: core
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish the validated site
+        id: publish
+        uses: actions/deploy-pages@v5

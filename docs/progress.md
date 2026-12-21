@@ -37,4 +37,4 @@
 
 The first hosted run exposed a Java version mismatch and transient low contrast during a theme change. The Spark lab now checks that its JVM is Java 17. The browser test checks the brand colour immediately after each theme switch and runs the accessibility scan in both modes.
 
-The website runs locally. Hosted static deployment, public issue rendering, real multi-host execution, other browsers and manual screen-reader testing remain unverified. Automated accessibility checks do not certify conformance.
+The [interactive library](https://raisyasam.github.io/awesome-data-engineering-incidents/) is published through GitHub Pages. Public issue rendering, real multi-host execution, other browsers and manual screen-reader testing remain unverified. Automated accessibility checks do not certify conformance.

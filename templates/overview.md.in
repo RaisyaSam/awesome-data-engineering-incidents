@@ -6,7 +6,7 @@
 
 Break a pipeline. Investigate the evidence. Find the root cause. Fix it. Prove that it stays fixed.
 
-[Start a lab](#quick-start) · [You’re On Call](#on-call) · [Incident directory](#incident-directory) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
+**[Open the live library](https://raisyasam.github.io/awesome-data-engineering-incidents/)** · **[Try You’re On Call](https://raisyasam.github.io/awesome-data-engineering-incidents/#on-call)** · [Run locally](#quick-start) · [Incident directory](#incident-directory) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
 
 ![Incident Lab showing the regional sales challenge, filters and incident directory](assets/library.png)
 
@@ -47,7 +47,9 @@ incident-lab list --difficulty advanced
 incident-lab test --all
 ```
 
-### Interactive preview
+### Interactive website
+
+[Start the on-call investigation](https://raisyasam.github.io/awesome-data-engineering-incidents/#on-call) or [open the SQL playground](https://raisyasam.github.io/awesome-data-engineering-incidents/#DE-006). The SQL engine loads on the first query. For a text-only alternative, [investigate in this README](#on-call).
 
 With Node.js 22 or later and npm, run `make web` after setup. Open [the local investigation](http://127.0.0.1:8769/#on-call). Use `make serve` for subsequent visits and Ctrl+C to stop. The site bundles fonts, syntax highlighting and DuckDB-Wasm locally. Press `/` to search. Bookmarks and completion stay in this browser. A copied link requires another instance at the same address.
 
