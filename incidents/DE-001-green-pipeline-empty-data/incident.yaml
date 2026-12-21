@@ -1,0 +1,37 @@
+id: DE-001
+title: The Pipeline Is Green, but the Dashboard Is Empty
+industry: Hospitality
+kind: simulation
+severity: P2
+difficulty: Beginner
+minutes: 10
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 1
+- 2
+- 7
+- 14
+flow:
+- Booking feed
+- State filter
+- Arrivals mart
+related:
+- DE-004
+- DE-011
+reference: https://duckdb.org/docs/stable/sql/query_syntax/where
+context: A hotel allocates desk staff using a confirmed arrivals feed.
+expected: Two bookings qualify and one was cancelled.
+symptom: The job exits normally with no arrivals.
+impact: The morning shift is understaffed across the property.
+question: Where do the first rows disappear?
+hints:
+- Count raw states before checking the dashboard.
+- Compare spelling and case with the filter literal.
+finding: The vendor now sends BOOKED for two reservations.
+cause: The filter still recognises only confirmed. A successful query can return nothing.
+repair: Map both approved labels to one state and replace the affected arrival list.
+prevent: Monitor accepted state coverage and alert on unknown codes.
+tradeoff: Explicit aliases need maintenance but avoid treating cancellations as bookings.

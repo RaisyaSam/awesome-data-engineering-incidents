@@ -1,0 +1,36 @@
+id: DE-004
+title: The Backfill That Doubled Revenue
+industry: E-commerce
+kind: simulation
+severity: P1
+difficulty: Intermediate
+minutes: 15
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 11
+- 17
+- 3
+flow:
+- Order lines
+- Backfill
+- Sales ledger
+related:
+- DE-001
+- DE-011
+reference: https://duckdb.org/docs/stable/sql/statements/transactions
+context: A marketplace reruns a completed sales day after an export timeout.
+expected: Three line items contribute 4,200 cents.
+symptom: The ledger jumps to 8,400 cents with no new orders.
+impact: A pending payout would double every merchant credit in the slice.
+question: Can an operator safely retry after losing the acknowledgement?
+hints:
+- Compare physical rows and unique line IDs.
+- Two legitimate lines have the same price. Avoid SUM DISTINCT.
+finding: All three IDs occur twice after the retry.
+cause: An append-only job mistakes a retry for a new delivery.
+repair: Stage the complete day and replace exactly its slice in one transaction.
+prevent: Replay every fixture twice in CI and reconcile line identities.
+tradeoff: Replacement is simple for complete slices. Partial feeds need keyed upserts.

@@ -1,0 +1,23 @@
+id: DRAFT-ID
+title: Example
+kind: simulation
+industry: Retail
+severity: P3
+difficulty: Beginner
+minutes: 10
+technologies: [DuckDB, SQL, Parquet]
+categories: [1, 7]
+flow: [Stock feed, Row filter, Inventory]
+context: A shop depends on its replenishment list.
+impact: A manual count is possible before the next shift.
+expected: Both bins must appear.
+symptom: Bin two is missing.
+question: Where did the second bin go?
+hints: [Count bins at entry., Inspect the filter boundary.]
+finding: The upper endpoint is missing.
+cause: An exclusive comparison drops the final bin.
+repair: Rebuild the two bins with an inclusive comparison.
+prevent: Test the first and last bin.
+tradeoff: The bounds must stay synchronised with the feed.
+reference: https://duckdb.org/docs/stable/sql/query_syntax/where
+related: [DE-001]

@@ -1,0 +1,21 @@
+name: Validate incident library
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: make setup check
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: make build
+      - run: node_modules/.bin/prettier --check website/*.js website/*.css website/index.html scripts/*.mjs

@@ -1,0 +1,1270 @@
+{
+  "cases": {
+    "DE-001": {
+      "id": "DE-001",
+      "title": "The Pipeline Is Green, but the Dashboard Is Empty",
+      "industry": "Hospitality",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Beginner",
+      "minutes": 10,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        1,
+        2,
+        7,
+        14
+      ],
+      "flow": [
+        "Booking feed",
+        "State filter",
+        "Arrivals mart"
+      ],
+      "related": [
+        "DE-004",
+        "DE-011"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/query_syntax/where",
+      "context": "A hotel allocates desk staff using a confirmed arrivals feed.",
+      "expected": "Two bookings qualify and one was cancelled.",
+      "symptom": "The job exits normally with no arrivals.",
+      "impact": "The morning shift is understaffed across the property.",
+      "question": "Where do the first rows disappear?",
+      "hints": [
+        "Count raw states before checking the dashboard.",
+        "Compare spelling and case with the filter literal."
+      ],
+      "finding": "The vendor now sends BOOKED for two reservations.",
+      "cause": "The filter still recognises only confirmed. A successful query can return nothing.",
+      "repair": "Map both approved labels to one state and replace the affected arrival list.",
+      "prevent": "Monitor accepted state coverage and alert on unknown codes.",
+      "tradeoff": "Explicit aliases need maintenance but avoid treating cancellations as bookings.",
+      "folder": "DE-001-green-pipeline-empty-data",
+      "sql": {
+        "data": "CREATE TABLE bookings AS FROM (VALUES (31,'BOOKED'),(32,'CANCELLED'),(33,'BOOKED')) b(booking_id,state);\nCREATE TABLE expected AS FROM (VALUES (31),(33)) e(booking_id);",
+        "broken": "INSERT INTO published SELECT 'active', booking_id\nFROM bookings WHERE state='confirmed';",
+        "diagnose": "SELECT state, count(*) AS incoming, count(l.booking_id) AS visible\nFROM bookings LEFT JOIN live l USING(booking_id)\nGROUP BY state ORDER BY state;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nSELECT booking_id FROM bookings\nWHERE lower(trim(state)) IN ('confirmed','booked');",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT coalesce(list(booking_id ORDER BY booking_id),[])=[31,33] FROM live;"
+      },
+      "before": {
+        "expected": 2,
+        "actual": 0,
+        "differences": 2,
+        "columns": [
+          "state",
+          "incoming",
+          "visible"
+        ],
+        "rows": [
+          [
+            "BOOKED",
+            2,
+            0
+          ],
+          [
+            "CANCELLED",
+            1,
+            0
+          ]
+        ]
+      },
+      "after": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 0,
+        "columns": [
+          "state",
+          "incoming",
+          "visible"
+        ],
+        "rows": [
+          [
+            "BOOKED",
+            2,
+            2
+          ],
+          [
+            "CANCELLED",
+            1,
+            0
+          ]
+        ]
+      }
+    },
+    "DE-002": {
+      "id": "DE-002",
+      "title": "The Missing Nine Days",
+      "industry": "Transportation",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Intermediate",
+      "minutes": 20,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        11,
+        4,
+        17,
+        14
+      ],
+      "flow": [
+        "Daily trips",
+        "Cursor",
+        "Ridership mart"
+      ],
+      "related": [
+        "DE-004",
+        "DE-010"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/statements/transactions",
+      "context": "A transit operator loads daily boarding totals in pages.",
+      "expected": "All eleven service dates are present before the checkpoint reaches day eleven.",
+      "symptom": "Only the first and last dates appear and retries return no work.",
+      "impact": "Nine days of staffing data vanish before the next timetable review.",
+      "question": "What does the cursor actually certify?",
+      "hints": [
+        "Find missing dates with a calendar spine.",
+        "Compare the highest date observed with the contiguous dates committed."
+      ],
+      "finding": "Days 2 through 10 are absent even though the cursor reads 11 January.",
+      "cause": "The worker uses the newest source date as the checkpoint after processing only the boundary pages.",
+      "repair": "Fill the missing interval, validate all dates and advance the cursor within the publication transaction.",
+      "prevent": "Track committed contiguous coverage and alarm on gaps even when max dates agree.",
+      "tradeoff": "A calendar spine requires an explicit service calendar for non-operating days.",
+      "folder": "DE-002-missing-nine-days",
+      "sql": {
+        "data": "CREATE TABLE trips AS SELECT DATE '2026-01-01'+i::INT service_day,100+i riders FROM range(11) r(i);\nCREATE TABLE expected AS SELECT d::DATE service_day,99+day(d) riders\nFROM generate_series(DATE '2026-01-01',DATE '2026-01-11',INTERVAL 1 DAY) s(d);\nCREATE TABLE checkpoint AS SELECT DATE '2025-12-31' last_day;",
+        "broken": "INSERT INTO published SELECT 'active', * FROM trips WHERE day(service_day)=1;\nUPDATE checkpoint SET last_day=(SELECT max(service_day) FROM trips);\nINSERT INTO published SELECT 'active', * FROM trips WHERE service_day >= (SELECT last_day FROM checkpoint);",
+        "diagnose": "SELECT d::DATE AS missing_day, last_day FROM checkpoint,\ngenerate_series(DATE '2026-01-01',DATE '2026-01-11',INTERVAL 1 DAY) s(d)\nWHERE d<=last_day AND d NOT IN (SELECT service_day FROM live) ORDER BY d;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nSELECT * FROM trips WHERE service_day BETWEEN DATE '2026-01-01' AND DATE '2026-01-11';",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;\nUPDATE checkpoint SET last_day=(SELECT max(service_day) FROM live)\nWHERE (SELECT count(DISTINCT service_day) FROM live)=11;",
+        "verify": "SELECT count(DISTINCT service_day)=11 AND sum(riders)=1155\nAND (SELECT last_day FROM checkpoint)=DATE '2026-01-11' FROM live;"
+      },
+      "before": {
+        "expected": 11,
+        "actual": 2,
+        "differences": 9,
+        "columns": [
+          "missing_day",
+          "last_day"
+        ],
+        "rows": [
+          [
+            "2026-01-02",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-03",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-04",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-05",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-06",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-07",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-08",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-09",
+            "2026-01-11"
+          ],
+          [
+            "2026-01-10",
+            "2026-01-11"
+          ]
+        ]
+      },
+      "after": {
+        "expected": 11,
+        "actual": 11,
+        "differences": 0,
+        "columns": [
+          "missing_day",
+          "last_day"
+        ],
+        "rows": []
+      }
+    },
+    "DE-003": {
+      "id": "DE-003",
+      "title": "Everything Balances, but Records Are Missing",
+      "industry": "Financial services",
+      "kind": "simulation",
+      "severity": "P1",
+      "difficulty": "Intermediate",
+      "minutes": 20,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        13,
+        7,
+        14
+      ],
+      "flow": [
+        "Transfer book",
+        "Clearing file",
+        "Settlement control"
+      ],
+      "related": [
+        "DE-004",
+        "DE-011"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/query_syntax/groupby",
+      "context": "A fictional clearing desk checks four transfer instructions in integer cents.",
+      "expected": "Every instruction has one payout and the total is 8,600 cents.",
+      "symptom": "Four entries and 8,600 cents pass the summary check. One recipient reports a missing payout.",
+      "impact": "Release would leave one transfer unpaid and another paid twice.",
+      "question": "Which identities disappear when you group everything together?",
+      "hints": [
+        "Check distinct transfer IDs, not just file references.",
+        "Pre-aggregate the clearing side before joining the book."
+      ],
+      "finding": "Transfer 12 is absent. Two references pay transfer 13. Each error is 2,100 cents in magnitude.",
+      "cause": "The control checks net totals without enforcing one payout per transfer.",
+      "repair": "Hold publication and request a confirmed replacement file. Reconcile both directions before release.",
+      "prevent": "Monitor missing IDs, duplicate counts and gross absolute exposure separately.",
+      "tradeoff": "A one-to-one rule needs refinement for legitimate split settlements. This repair changes the reporting copy only.",
+      "folder": "DE-003-balanced-missing-records",
+      "sql": {
+        "data": "CREATE TABLE instructions AS FROM (VALUES (11,900),(12,2100),(13,2100),(14,3500)) t(transfer_id,cents);\nCREATE TABLE authorised AS FROM (VALUES ('a',11,900),('b',12,2100),('c',13,2100),('d',14,3500)) f(ref,transfer_id,cents);\nCREATE TABLE clearing AS FROM authorised;\nCREATE TABLE expected AS FROM instructions;",
+        "broken": "UPDATE clearing SET transfer_id=13,ref='e' WHERE ref='b';\nINSERT INTO published SELECT 'active',transfer_id,cents FROM clearing\nWHERE (SELECT sum(cents) FROM clearing)=(SELECT sum(cents) FROM instructions)\nAND (SELECT count(*) FROM clearing)=(SELECT count(*) FROM instructions);",
+        "diagnose": "WITH paid AS (SELECT transfer_id,count(*) n,sum(cents) amount FROM live GROUP BY transfer_id)\nSELECT transfer_id,coalesce(n,0) payouts,coalesce(amount,0)-coalesce(cents,0) delta_cents\nFROM instructions FULL JOIN paid USING(transfer_id)\nWHERE n IS DISTINCT FROM 1 OR amount IS DISTINCT FROM cents ORDER BY transfer_id;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nSELECT transfer_id, cents FROM authorised;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT count(*)=4 AND count(DISTINCT transfer_id)=4 AND sum(cents)=8600 FROM live;"
+      },
+      "before": {
+        "expected": 4,
+        "actual": 4,
+        "differences": 2,
+        "columns": [
+          "transfer_id",
+          "payouts",
+          "delta_cents"
+        ],
+        "rows": [
+          [
+            12,
+            0,
+            -2100
+          ],
+          [
+            13,
+            2,
+            2100
+          ]
+        ]
+      },
+      "after": {
+        "expected": 4,
+        "actual": 4,
+        "differences": 0,
+        "columns": [
+          "transfer_id",
+          "payouts",
+          "delta_cents"
+        ],
+        "rows": []
+      }
+    },
+    "DE-004": {
+      "id": "DE-004",
+      "title": "The Backfill That Doubled Revenue",
+      "industry": "E-commerce",
+      "kind": "simulation",
+      "severity": "P1",
+      "difficulty": "Intermediate",
+      "minutes": 15,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        11,
+        17,
+        3
+      ],
+      "flow": [
+        "Order lines",
+        "Backfill",
+        "Sales ledger"
+      ],
+      "related": [
+        "DE-001",
+        "DE-011"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/statements/transactions",
+      "context": "A marketplace reruns a completed sales day after an export timeout.",
+      "expected": "Three line items contribute 4,200 cents.",
+      "symptom": "The ledger jumps to 8,400 cents with no new orders.",
+      "impact": "A pending payout would double every merchant credit in the slice.",
+      "question": "Can an operator safely retry after losing the acknowledgement?",
+      "hints": [
+        "Compare physical rows and unique line IDs.",
+        "Two legitimate lines have the same price. Avoid SUM DISTINCT."
+      ],
+      "finding": "All three IDs occur twice after the retry.",
+      "cause": "An append-only job mistakes a retry for a new delivery.",
+      "repair": "Stage the complete day and replace exactly its slice in one transaction.",
+      "prevent": "Replay every fixture twice in CI and reconcile line identities.",
+      "tradeoff": "Replacement is simple for complete slices. Partial feeds need keyed upserts.",
+      "folder": "DE-004-backfill-doubled-revenue",
+      "sql": {
+        "data": "CREATE TABLE orders AS FROM (VALUES (1,1200),(2,1200),(3,1800)) t(line_id,cents);\nCREATE TABLE expected AS FROM (VALUES (1,1200),(2,1200),(3,1800)) t(line_id,cents);",
+        "broken": "INSERT INTO published SELECT 'active', * FROM orders;\n-- Operator retries after a lost acknowledgement.\nINSERT INTO published SELECT 'active', * FROM orders;",
+        "diagnose": "SELECT line_id, count(*) AS copies, sum(cents) AS booked_cents\nFROM live GROUP BY line_id HAVING count(*)>1 ORDER BY line_id;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nSELECT line_id, cents FROM orders;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT count(*)=3 AND count(DISTINCT line_id)=3 AND sum(cents)=4200 FROM live;"
+      },
+      "before": {
+        "expected": 3,
+        "actual": 6,
+        "differences": 3,
+        "columns": [
+          "line_id",
+          "copies",
+          "booked_cents"
+        ],
+        "rows": [
+          [
+            1,
+            2,
+            2400
+          ],
+          [
+            2,
+            2,
+            2400
+          ],
+          [
+            3,
+            2,
+            3600
+          ]
+        ]
+      },
+      "after": {
+        "expected": 3,
+        "actual": 3,
+        "differences": 0,
+        "columns": [
+          "line_id",
+          "copies",
+          "booked_cents"
+        ],
+        "rows": []
+      }
+    },
+    "DE-005": {
+      "id": "DE-005",
+      "title": "The Deleted Product That Came Back",
+      "industry": "Retail",
+      "kind": "simulation",
+      "severity": "P1",
+      "difficulty": "Advanced",
+      "minutes": 25,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet",
+        "Apache Kafka"
+      ],
+      "categories": [
+        10,
+        6,
+        11
+      ],
+      "flow": [
+        "Catalogue log",
+        "CDC consumer",
+        "Stock view"
+      ],
+      "related": [
+        "DE-012",
+        "DE-002"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/functions/window_functions",
+      "context": "A shop retires a recalled product. A delayed update arrives after the deletion.",
+      "expected": "Only product 82 remains on sale with six units.",
+      "symptom": "Product 81 appears again with eight units.",
+      "impact": "The checkout could accept orders for recalled stock.",
+      "question": "Which clock defines the business order of events?",
+      "hints": [
+        "Compare arrival and source sequence for product 81.",
+        "A delete carries ordering information even when the row disappears."
+      ],
+      "finding": "Source revision 3 deletes product 81 before revision 2 reaches the consumer.",
+      "cause": "The consumer ranks arrival time above the source revision.",
+      "repair": "Replay the retained event log by source revision, then apply deletes to the serving view.",
+      "prevent": "Persist deletion revisions at least through the maximum replay horizon. Reject conflicting equal revisions.",
+      "tradeoff": "Longer retention costs space. The fixture assumes a monotonic source sequence per product.",
+      "folder": "DE-005-deleted-product",
+      "sql": {
+        "data": "CREATE TABLE changes AS FROM (VALUES\n(81,1,1,'put',12),(81,3,2,'delete',0),(82,1,3,'put',6),(81,2,4,'put',8))\nt(product,revision,arrival,op,units);\nCREATE TABLE expected AS SELECT 82 product,6 units;",
+        "broken": "INSERT INTO published SELECT 'active',product,units FROM\n(SELECT * FROM changes QUALIFY row_number() OVER(PARTITION BY product ORDER BY arrival DESC)=1)\nWHERE op<>'delete';",
+        "diagnose": "SELECT product, max(revision) source_tip, arg_max(revision,arrival) last_applied,\narg_max(op,revision) source_action FROM changes JOIN live USING(product)\nGROUP BY product HAVING max(revision)<>arg_max(revision,arrival);",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nWITH latest AS (SELECT * FROM changes\nQUALIFY row_number() OVER(PARTITION BY product ORDER BY revision DESC)=1)\nSELECT product,units FROM latest WHERE op<>'delete';",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT count(*)=1 AND min(product)=82 AND sum(units)=6 FROM live;"
+      },
+      "before": {
+        "expected": 1,
+        "actual": 2,
+        "differences": 1,
+        "columns": [
+          "product",
+          "source_tip",
+          "last_applied",
+          "source_action"
+        ],
+        "rows": [
+          [
+            81,
+            3,
+            2,
+            "delete"
+          ]
+        ]
+      },
+      "after": {
+        "expected": 1,
+        "actual": 1,
+        "differences": 0,
+        "columns": [
+          "product",
+          "source_tip",
+          "last_applied",
+          "source_action"
+        ],
+        "rows": []
+      }
+    },
+    "DE-006": {
+      "id": "DE-006",
+      "title": "The File Arrived, but the Data Didn't",
+      "industry": "Retail",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Beginner",
+      "minutes": 15,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet",
+        "Python",
+        "Apache Airflow"
+      ],
+      "categories": [
+        1,
+        21,
+        4,
+        7,
+        14
+      ],
+      "flow": [
+        "Regional CSVs",
+        "Delivery sensor",
+        "Daily sales"
+      ],
+      "related": [
+        "DE-001",
+        "DE-010"
+      ],
+      "reference": "https://duckdb.org/docs/stable/data/csv/overview",
+      "context": "At 08:45 retail operations reports that yesterday’s sales dashboard is missing one region. Four files arrived and the simulated Airflow run succeeded.",
+      "expected": "Four regions each supply 250 sales, for 1,000 rows.",
+      "symptom": "The dashboard shows 750 sales. All four file names are present.",
+      "impact": "The buyer has incomplete demand data for one region before the replenishment deadline.",
+      "question": "Which signal separates an empty delivery from a transformation loss?",
+      "hints": [
+        "Compare file sizes across the four regions.",
+        "Count data rows beneath each header before following the warehouse query."
+      ],
+      "finding": "West has a valid header and no sale rows. Its downstream partition is also empty.",
+      "cause": "The exporter stopped after writing the header. The workflow checked presence alone.",
+      "repair": "Obtain a replacement West file from the simulated source. Validate the control count and rebuild the affected day.",
+      "prevent": "Require per-region manifests and an explicit zero-sales declaration before accepting an empty file.",
+      "tradeoff": "A fixed count fits this exercise only. Real thresholds must allow closures and seasonality.",
+      "folder": "DE-006-header-only-file",
+      "sql": {
+        "data": "CREATE TABLE regions AS FROM (VALUES ('North',1),('East',2),('South',3),('West',4)) r(region,seq);\nCREATE TABLE orders AS SELECT ((seq-1)*250+i)::INT sale_id,region,(1+i%5)::INT units\nFROM regions CROSS JOIN range(1,251) t(i);\nCREATE TABLE delivery AS FROM orders;\nCREATE TABLE expected AS SELECT i::INT sale_id,\n['North','East','South','West'][1+((i-1)//250)] region,(1+i%5)::INT units\nFROM range(1,1001) t(i);\nCREATE TABLE west_history AS FROM (VALUES ('D-4',244),('D-3',259),('D-2',251)) h(day,sales);\nCREATE VIEW replacement AS SELECT * FROM orders WHERE region='West';",
+        "broken": "-- A file exists for every region. One export ends before its first row.\nDELETE FROM delivery WHERE region='West';\nINSERT INTO published SELECT 'active',* FROM delivery;",
+        "diagnose": "SELECT r.region,250 AS planned,count(l.sale_id) AS loaded,\n250-count(l.sale_id) AS missing FROM regions r\nLEFT JOIN live l USING(region) GROUP BY r.region ORDER BY r.region;",
+        "solution": "-- Materialise the replacement before swapping the affected records.\nCREATE OR REPLACE TEMP TABLE west AS FROM replacement;\nDELETE FROM delivery WHERE region='West';\nINSERT INTO delivery SELECT * FROM west;\nCREATE OR REPLACE VIEW candidate AS\nSELECT * FROM delivery WHERE (SELECT count(*) FROM\n(SELECT region FROM delivery GROUP BY region HAVING count(DISTINCT sale_id)=250))=4;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT count(DISTINCT sale_id)=1000 AND count(*)=1000\nAND (SELECT min(n)=250 AND max(n)=250 FROM\n(SELECT region,count(*) n FROM live GROUP BY region)) FROM live;"
+      },
+      "before": {
+        "expected": 1000,
+        "actual": 750,
+        "differences": 250,
+        "columns": [
+          "region",
+          "planned",
+          "loaded",
+          "missing"
+        ],
+        "rows": [
+          [
+            "East",
+            250,
+            250,
+            0
+          ],
+          [
+            "North",
+            250,
+            250,
+            0
+          ],
+          [
+            "South",
+            250,
+            250,
+            0
+          ],
+          [
+            "West",
+            250,
+            0,
+            250
+          ]
+        ]
+      },
+      "after": {
+        "expected": 1000,
+        "actual": 1000,
+        "differences": 0,
+        "columns": [
+          "region",
+          "planned",
+          "loaded",
+          "missing"
+        ],
+        "rows": [
+          [
+            "East",
+            250,
+            250,
+            0
+          ],
+          [
+            "North",
+            250,
+            250,
+            0
+          ],
+          [
+            "South",
+            250,
+            250,
+            0
+          ],
+          [
+            "West",
+            250,
+            250,
+            0
+          ]
+        ]
+      }
+    },
+    "DE-007": {
+      "id": "DE-007",
+      "title": "Why Is One Spark Task Still Running?",
+      "industry": "Aviation",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Advanced",
+      "minutes": 30,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet",
+        "Apache Spark",
+        "Python"
+      ],
+      "categories": [
+        5,
+        15,
+        2
+      ],
+      "flow": [
+        "Boardings",
+        "Shuffle",
+        "Airport totals"
+      ],
+      "related": [
+        "DE-011",
+        "DE-005"
+      ],
+      "reference": "https://spark.apache.org/docs/3.5.7/sql-performance-tuning.html",
+      "context": "An airport network rebuilds connection counts. One hub dominates the workload.",
+      "expected": "Eight logical buckets should each receive at most 2,000 events while preserving origin totals.",
+      "symptom": "One bucket gets 9,000 of the 10,000 events. Other workers finish early.",
+      "impact": "A single slow partition threatens the operations reporting deadline.",
+      "question": "Does adding partitions split rows that share the same key?",
+      "hints": [
+        "Measure the maximum and median load rather than elapsed time alone.",
+        "Check the origin mix of the busiest bucket."
+      ],
+      "finding": "Nine in ten rows have the same origin. Hashing that key keeps the group together.",
+      "cause": "Partitioning on origin concentrates work at the hub. The SQL model counts work units, not seconds.",
+      "repair": "Split by deterministic event salt, count partial groups, then recombine by origin.",
+      "prevent": "Inspect task input size and duration distributions. Re-run the native Spark companion for actual partitions.",
+      "tradeoff": "A second aggregation has overhead. Salting helps decomposable operations under skew and can hurt uniform workloads.",
+      "folder": "DE-007-spark-skew",
+      "sql": {
+        "data": "CREATE TABLE events AS SELECT i event_id,if(i<9000,0,1+i%7) origin FROM range(10000) t(i);\nCREATE TABLE expected AS SELECT i bucket,1250 load_rows FROM range(8) t(i);",
+        "broken": "INSERT INTO published SELECT 'active',origin%8 AS bucket,count(*) FROM events GROUP BY 2;",
+        "diagnose": "SELECT bucket,load_rows,round(load_rows/avg(load_rows) OVER(),2) AS load_ratio\nFROM live ORDER BY load_rows DESC,bucket;",
+        "solution": "CREATE OR REPLACE VIEW partials AS\nSELECT event_id%8 bucket,origin,count(*) n FROM events GROUP BY 1,2;\nCREATE OR REPLACE VIEW rebuilt AS SELECT origin,sum(n) n FROM partials GROUP BY origin;\nCREATE OR REPLACE VIEW candidate AS SELECT bucket,sum(n) load_rows FROM partials GROUP BY bucket;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate\nWHERE NOT EXISTS ((SELECT origin,count(*) FROM events GROUP BY origin EXCEPT ALL FROM rebuilt)\nUNION ALL (FROM rebuilt EXCEPT ALL SELECT origin,count(*) FROM events GROUP BY origin));",
+        "verify": "SELECT sum(load_rows)=10000 AND max(load_rows)<=2000 AND count(*)=8 FROM live;"
+      },
+      "before": {
+        "expected": 8,
+        "actual": 8,
+        "differences": 16,
+        "columns": [
+          "bucket",
+          "load_rows",
+          "load_ratio"
+        ],
+        "rows": [
+          [
+            0,
+            9000,
+            7.2
+          ],
+          [
+            1,
+            143,
+            0.11
+          ],
+          [
+            2,
+            143,
+            0.11
+          ],
+          [
+            3,
+            143,
+            0.11
+          ],
+          [
+            4,
+            143,
+            0.11
+          ],
+          [
+            6,
+            143,
+            0.11
+          ],
+          [
+            7,
+            143,
+            0.11
+          ],
+          [
+            5,
+            142,
+            0.11
+          ]
+        ]
+      },
+      "after": {
+        "expected": 8,
+        "actual": 8,
+        "differences": 0,
+        "columns": [
+          "bucket",
+          "load_rows",
+          "load_ratio"
+        ],
+        "rows": [
+          [
+            0,
+            1250,
+            1.0
+          ],
+          [
+            1,
+            1250,
+            1.0
+          ],
+          [
+            2,
+            1250,
+            1.0
+          ],
+          [
+            3,
+            1250,
+            1.0
+          ],
+          [
+            4,
+            1250,
+            1.0
+          ],
+          [
+            5,
+            1250,
+            1.0
+          ],
+          [
+            6,
+            1250,
+            1.0
+          ],
+          [
+            7,
+            1250,
+            1.0
+          ]
+        ]
+      }
+    },
+    "DE-008": {
+      "id": "DE-008",
+      "title": "The Midnight Transaction",
+      "industry": "Transportation",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Intermediate",
+      "minutes": 15,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        18,
+        2,
+        13
+      ],
+      "flow": [
+        "UTC taps",
+        "Service calendar",
+        "Fare report"
+      ],
+      "related": [
+        "DE-002",
+        "DE-012"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/functions/date",
+      "context": "A commuter taps in near midnight in Kuala Lumpur. The service day starts at local midnight.",
+      "expected": "The boundary falls at 16:00 UTC. One tap belongs to 31 May and two to 1 June.",
+      "symptom": "The first June tap appears on the May close.",
+      "impact": "Two accounting periods disagree at month end.",
+      "question": "At what instant does June start for this station?",
+      "hints": [
+        "Keep the instant intact until the final date projection.",
+        "Compare taps one second either side of 16:00 UTC."
+      ],
+      "finding": "Tap 42 is exactly midnight locally but is still dated May in UTC.",
+      "cause": "The transform casts a UTC clock reading to a date before applying the station offset.",
+      "repair": "Apply the contracted UTC+08 offset before taking the date. Republish both days.",
+      "prevent": "Test month and year boundaries and carry the service zone with each station.",
+      "tradeoff": "A fixed offset is deliberately limited to this Malaysian fixture. Use named zones with transition tests elsewhere.",
+      "folder": "DE-008-midnight-transaction",
+      "sql": {
+        "data": "CREATE TABLE taps AS FROM (VALUES\n(41,TIMESTAMP '2026-05-31 15:59:59'),(42,TIMESTAMP '2026-05-31 16:00:00'),\n(43,TIMESTAMP '2026-06-01 00:30:00')) t(tap_id,utc_time);\nCREATE TABLE expected AS FROM (VALUES (41,DATE '2026-05-31'),(42,DATE '2026-06-01'),(43,DATE '2026-06-01')) e(tap_id,service_day);",
+        "broken": "INSERT INTO published SELECT 'active', tap_id,utc_time::DATE FROM taps;",
+        "diagnose": "SELECT tap_id, utc_time, utc_time+INTERVAL 8 HOUR AS station_time,service_day\nFROM taps JOIN live USING(tap_id)\nWHERE (utc_time+INTERVAL 8 HOUR)::DATE<>service_day;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS SELECT tap_id,\n(utc_time+INTERVAL 8 HOUR)::DATE AS service_day FROM taps;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT count(*)=3 AND countif(service_day=DATE '2026-06-01')=2 FROM live;"
+      },
+      "before": {
+        "expected": 3,
+        "actual": 3,
+        "differences": 2,
+        "columns": [
+          "tap_id",
+          "utc_time",
+          "station_time",
+          "service_day"
+        ],
+        "rows": [
+          [
+            42,
+            "2026-05-31 16:00:00",
+            "2026-06-01 00:00:00",
+            "2026-05-31"
+          ]
+        ]
+      },
+      "after": {
+        "expected": 3,
+        "actual": 3,
+        "differences": 0,
+        "columns": [
+          "tap_id",
+          "utc_time",
+          "station_time",
+          "service_day"
+        ],
+        "rows": []
+      }
+    },
+    "DE-009": {
+      "id": "DE-009",
+      "title": "The Column That Broke the Pipeline",
+      "industry": "Healthcare operations",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Intermediate",
+      "minutes": 20,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        12,
+        7,
+        1,
+        22
+      ],
+      "flow": [
+        "Supply exports",
+        "Union by name",
+        "Stock planner"
+      ],
+      "related": [
+        "DE-001",
+        "DE-006"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/query_syntax/setops",
+      "context": "A facilities team combines non-clinical supply counts from two export versions. No patient data is involved.",
+      "expected": "Two facilities have 75 cartons between them.",
+      "symptom": "The new export contributes zero cartons despite a populated row.",
+      "impact": "Unnecessary replenishment would divert supplies from other sites.",
+      "question": "Which input version first reports a zero?",
+      "hints": [
+        "Group non-null values by schema version.",
+        "Inspect both count fields before applying defaults."
+      ],
+      "finding": "Version 2 provides carton_count while version 1 provides cartons.",
+      "cause": "A union by name fills missing fields with null. A zero default hides the rename.",
+      "repair": "Normalise each recognised version and fail on missing values, conflicting fields or unknown versions.",
+      "prevent": "Require contract tests across both sides of a rolling migration.",
+      "tradeoff": "Version overlap adds branching but allows a phased producer rollout.",
+      "folder": "DE-009-column-change",
+      "sql": {
+        "data": "CREATE TABLE supply AS SELECT 1 version_id,'A' site,30 cartons\nUNION ALL BY NAME SELECT 2 version_id,'B' site,45 carton_count;\nCREATE TABLE expected AS FROM (VALUES ('A',30),('B',45)) e(site,qty);",
+        "broken": "INSERT INTO published SELECT 'active',site,coalesce(cartons,0) FROM supply;",
+        "diagnose": "SELECT site,version_id,cartons,carton_count,qty FROM supply JOIN live USING(site)\nWHERE qty IS DISTINCT FROM coalesce(cartons,carton_count);",
+        "solution": "CREATE OR REPLACE VIEW candidate AS SELECT site, CASE\nWHEN version_id=1 AND cartons IS NOT NULL AND carton_count IS NULL THEN cartons\nWHEN version_id=2 AND carton_count IS NOT NULL AND cartons IS NULL THEN carton_count\nELSE error('Unknown or ambiguous supply contract') END qty FROM supply;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT sum(qty)=75 AND min(qty)>0 AND count(*)=2 FROM live;"
+      },
+      "before": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 2,
+        "columns": [
+          "site",
+          "version_id",
+          "cartons",
+          "carton_count",
+          "qty"
+        ],
+        "rows": [
+          [
+            "B",
+            2,
+            null,
+            45,
+            0
+          ]
+        ]
+      },
+      "after": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 0,
+        "columns": [
+          "site",
+          "version_id",
+          "cartons",
+          "carton_count",
+          "qty"
+        ],
+        "rows": []
+      }
+    },
+    "DE-010": {
+      "id": "DE-010",
+      "title": "The API That Stopped Halfway",
+      "industry": "Subscription platforms",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Intermediate",
+      "minutes": 20,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet",
+        "Python"
+      ],
+      "categories": [
+        19,
+        1,
+        14,
+        11
+      ],
+      "flow": [
+        "Cursor API",
+        "Page buffer",
+        "Licence register"
+      ],
+      "related": [
+        "DE-002",
+        "DE-006"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/query_syntax/with",
+      "context": "A subscription platform synchronises licence assignments over a paginated interface.",
+      "expected": "All six assignments must be visible and the last cursor must be terminal.",
+      "symptom": "The extractor reports success after three rows.",
+      "impact": "Support staff would revoke access for half the accounts.",
+      "question": "How does the extractor know it has reached the end?",
+      "hints": [
+        "Compare the page journal with the provider control total.",
+        "Inspect the cursor returned by the last successful response."
+      ],
+      "finding": "The first response has a continuation token. A transient 503 interrupts the second request.",
+      "cause": "A failed fetch is treated as end of input and a partial buffer is published.",
+      "repair": "Retry the outstanding cursor, require a terminal response and validate the manifest before swapping the buffer.",
+      "prevent": "Reject cursor loops and enforce a bounded retry budget. Preserve the previous snapshot on exhaustion.",
+      "tradeoff": "Holding a complete snapshot requires staging space but prevents partial visibility.",
+      "folder": "DE-010-partial-api",
+      "sql": {
+        "data": "CREATE TABLE pages AS FROM (VALUES ('start','c7',1,3),('c7',NULL,4,6)) p(token,next_token,lo,hi);\nCREATE TABLE attempts(token VARCHAR,status INTEGER);\nCREATE TABLE expected AS SELECT i AS licence FROM range(1,7) r(i);",
+        "broken": "INSERT INTO attempts VALUES ('start',200),('c7',503);\nINSERT INTO published SELECT 'active',i FROM pages JOIN attempts USING(token),\nrange(lo,hi+1) r(i) WHERE status=200;",
+        "diagnose": "SELECT p.next_token AS outstanding,max(a.status) AS response,\n6-(SELECT count(*) FROM live) AS shortfall FROM pages p\nJOIN attempts a ON a.token=p.next_token\nWHERE (SELECT count(*) FROM live)<6 GROUP BY 1;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nWITH RECURSIVE chain AS (\n SELECT * FROM pages WHERE token='start'\n UNION SELECT p.* FROM pages p JOIN chain c ON c.next_token=p.token\n)\nSELECT i AS licence FROM chain,range(lo,hi+1) r(i)\nWHERE EXISTS (SELECT 1 FROM chain WHERE next_token IS NULL);",
+        "recovery": "INSERT INTO attempts SELECT 'c7',200 WHERE NOT EXISTS\n(SELECT 1 FROM attempts WHERE token='c7' AND status=200);\nDELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active',* FROM candidate\nWHERE (SELECT count(DISTINCT licence) FROM candidate)=6;",
+        "verify": "SELECT count(*)=6 AND count(DISTINCT licence)=6 AND max(licence)=6 FROM live;"
+      },
+      "before": {
+        "expected": 6,
+        "actual": 3,
+        "differences": 3,
+        "columns": [
+          "outstanding",
+          "response",
+          "shortfall"
+        ],
+        "rows": [
+          [
+            "c7",
+            503,
+            3
+          ]
+        ]
+      },
+      "after": {
+        "expected": 6,
+        "actual": 6,
+        "differences": 0,
+        "columns": [
+          "outstanding",
+          "response",
+          "shortfall"
+        ],
+        "rows": []
+      }
+    },
+    "DE-011": {
+      "id": "DE-011",
+      "title": "The Join That Multiplied Everything",
+      "industry": "Logistics",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Intermediate",
+      "minutes": 20,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        2,
+        8,
+        3,
+        13
+      ],
+      "flow": [
+        "Parcel lines",
+        "Scan enrichment",
+        "Weight report"
+      ],
+      "related": [
+        "DE-001",
+        "DE-004"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/query_syntax/from",
+      "context": "A carrier bills by parcel mass. Each shipment has multiple items and tracking scans.",
+      "expected": "Shipment A weighs 5 kg and B weighs 4 kg.",
+      "symptom": "The report shows 14 kg across five join rows.",
+      "impact": "Clients would be overcharged for parcels with several scans.",
+      "question": "What should one row mean before and after this join?",
+      "hints": [
+        "Count rows by shipment in each input.",
+        "Join two lines to two scans by hand."
+      ],
+      "finding": "A produces four rows because each item matches both scans.",
+      "cause": "Both sides have repeated shipment keys. The join changes the grain before summing.",
+      "repair": "Aggregate lines per shipment and reduce scans to one latest timestamp first.",
+      "prevent": "Assert the grain on both sides and compare mass before and after enrichment.",
+      "tradeoff": "Pre-aggregation discards scan detail. Keep raw scans for tracing.",
+      "folder": "DE-011-join-multiplication",
+      "sql": {
+        "data": "CREATE TABLE items AS FROM (VALUES ('A',1,2),('A',2,3),('B',1,4)) i(shipment,item,kg);\nCREATE TABLE scans AS FROM (VALUES ('A',8),('A',9),('B',7)) s(shipment,hour_seen);\nCREATE TABLE expected AS FROM (VALUES ('A',5,9),('B',4,7)) e(shipment,kg,last_seen);",
+        "broken": "INSERT INTO published\nSELECT 'active', shipment,sum(kg),max(hour_seen)\nFROM items JOIN scans USING(shipment) GROUP BY shipment;",
+        "diagnose": "SELECT shipment, sum(i.kg) AS source_kg, l.kg AS reported_kg\nFROM items i JOIN live l USING(shipment)\nGROUP BY shipment,l.kg HAVING sum(i.kg)<>l.kg ORDER BY shipment;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nWITH mass AS (SELECT shipment,sum(kg) kg FROM items GROUP BY shipment),\nlatest AS (SELECT shipment,max(hour_seen) last_seen FROM scans GROUP BY shipment)\nSELECT shipment,kg,last_seen FROM mass JOIN latest USING(shipment);",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT sum(kg)=9 AND count(*)=2 AND max(last_seen)=9 FROM live;"
+      },
+      "before": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 2,
+        "columns": [
+          "shipment",
+          "source_kg",
+          "reported_kg"
+        ],
+        "rows": [
+          [
+            "A",
+            5,
+            10
+          ]
+        ]
+      },
+      "after": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 0,
+        "columns": [
+          "shipment",
+          "source_kg",
+          "reported_kg"
+        ],
+        "rows": []
+      }
+    },
+    "DE-012": {
+      "id": "DE-012",
+      "title": "The Latest Record Is Not Always the Correct Record",
+      "industry": "Subscription platforms",
+      "kind": "simulation",
+      "severity": "P2",
+      "difficulty": "Advanced",
+      "minutes": 25,
+      "technologies": [
+        "DuckDB",
+        "SQL",
+        "Parquet"
+      ],
+      "categories": [
+        8,
+        10,
+        11,
+        6
+      ],
+      "flow": [
+        "Plan revisions",
+        "Deduplication",
+        "Entitlements"
+      ],
+      "related": [
+        "DE-005",
+        "DE-008"
+      ],
+      "reference": "https://duckdb.org/docs/stable/sql/functions/window_functions",
+      "context": "A customer changes plans twice in the same second. A replay reverses file order.",
+      "expected": "The authoritative revision 8 enables the team plan for account A.",
+      "symptom": "Two valid input orders produce different winners for A.",
+      "impact": "Users could lose purchased access after a replay.",
+      "question": "Can two different plans satisfy the latest timestamp rule?",
+      "hints": [
+        "Find tied update times with distinct payloads.",
+        "Compare a forward and a reversed file order under the same timestamp rule."
+      ],
+      "finding": "Both plans share the same second. The earlier revision wins when its file is scanned first.",
+      "cause": "A timestamp alone defines a partial order. The broken query models one legal tie order using file position.",
+      "repair": "Use the producer revision to resolve ties and reject different payloads at the same revision.",
+      "prevent": "Permute arrivals in regression tests. Enforce a unique payload per key and revision.",
+      "tradeoff": "An arbitrary stable hash would be reproducible but cannot establish business authority.",
+      "folder": "DE-012-tied-timestamps",
+      "sql": {
+        "data": "CREATE TABLE changes AS FROM (VALUES\n('A',10,7,'basic',1),('A',10,8,'team',2),('B',11,4,'basic',3))\nt(account,updated_second,revision,plan,file_pos);\nCREATE TABLE expected AS FROM (VALUES ('A','team'),('B','basic')) t(account,plan);",
+        "broken": "INSERT INTO published SELECT 'active',account,plan FROM changes\nQUALIFY row_number() OVER(PARTITION BY account ORDER BY updated_second DESC,file_pos)=1;",
+        "diagnose": "SELECT account,updated_second,first(plan ORDER BY file_pos) forward_winner,\nfirst(plan ORDER BY file_pos DESC) reverse_winner FROM changes\nGROUP BY account,updated_second HAVING count(DISTINCT plan)>1;",
+        "solution": "CREATE OR REPLACE VIEW candidate AS\nWITH versions AS (\n SELECT account,revision,max(updated_second) stamp,\n CASE WHEN count(DISTINCT plan)>1 THEN error('Conflicting revision') ELSE max(plan) END plan\n FROM changes GROUP BY account,revision\n)\nSELECT account,plan FROM versions\nQUALIFY row_number() OVER(PARTITION BY account ORDER BY stamp DESC,revision DESC)=1;",
+        "recovery": "DELETE FROM published WHERE slice='active';\nINSERT INTO published SELECT 'active', * FROM candidate;",
+        "verify": "SELECT count(*)=2 AND countif(account='A' AND plan='team')=1 FROM live;"
+      },
+      "before": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 2,
+        "columns": [
+          "account",
+          "updated_second",
+          "forward_winner",
+          "reverse_winner"
+        ],
+        "rows": [
+          [
+            "A",
+            10,
+            "basic",
+            "team"
+          ]
+        ]
+      },
+      "after": {
+        "expected": 2,
+        "actual": 2,
+        "differences": 0,
+        "columns": [
+          "account",
+          "updated_second",
+          "forward_winner",
+          "reverse_winner"
+        ],
+        "rows": [
+          [
+            "A",
+            10,
+            "basic",
+            "team"
+          ]
+        ]
+      }
+    }
+  },
+  "init": "\nCREATE TABLE published AS\nSELECT 'previous' AS slice, * FROM expected ORDER BY ALL LIMIT 1;\nCREATE TABLE protected AS SELECT * FROM published;\nCREATE VIEW live AS SELECT * EXCLUDE(slice) FROM published WHERE slice='active';\n",
+  "diff": "\nSELECT 'missing' AS problem, * FROM (FROM expected EXCEPT ALL FROM live)\nUNION ALL\nSELECT 'unexpected', * FROM (FROM live EXCEPT ALL FROM expected)\n",
+  "guard": "\n(FROM protected EXCEPT ALL FROM published WHERE slice <> 'active')\nUNION ALL (FROM published WHERE slice <> 'active' EXCEPT ALL FROM protected)\n",
+  "files": {
+    "East": 3022,
+    "North": 3164,
+    "South": 3272,
+    "West": 22
+  },
+  "source": {
+    "East": 250,
+    "North": 250,
+    "South": 250,
+    "West": 0
+  },
+  "header": "sale_id,region,units",
+  "historyRows": [
+    [
+      "D-4",
+      244
+    ],
+    [
+      "D-3",
+      259
+    ],
+    [
+      "D-2",
+      251
+    ]
+  ],
+  "version": 1,
+  "index": {
+    "categories": [
+      "Data ingestion",
+      "Data transformation",
+      "Data warehousing",
+      "Workflow orchestration",
+      "Distributed computing",
+      "Streaming and event processing",
+      "Data quality",
+      "Data modelling",
+      "Data lake and lakehouse",
+      "Change data capture",
+      "Incremental processing",
+      "Schema evolution",
+      "Data reconciliation",
+      "Data observability",
+      "Performance optimisation",
+      "Cloud cost optimisation",
+      "Data recovery and backfills",
+      "Time zones and date handling",
+      "API integration",
+      "Database migrations",
+      "File processing",
+      "Data governance"
+    ],
+    "technologies": [
+      "Python",
+      "SQL",
+      "Apache Airflow",
+      "Apache Spark",
+      "Apache Kafka",
+      "Apache Flink",
+      "Snowflake",
+      "dbt",
+      "PostgreSQL",
+      "MySQL",
+      "DuckDB",
+      "AWS S3",
+      "Apache Iceberg",
+      "Delta Lake",
+      "Parquet",
+      "Docker",
+      "Kubernetes"
+    ],
+    "difficulty": [
+      "Beginner",
+      "Intermediate",
+      "Advanced",
+      "Expert"
+    ],
+    "severity": {
+      "P1": "Critical",
+      "P2": "High",
+      "P3": "Medium",
+      "P4": "Low"
+    }
+  }
+}

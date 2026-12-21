@@ -1,0 +1,38 @@
+id: DE-005
+title: The Deleted Product That Came Back
+industry: Retail
+kind: simulation
+severity: P1
+difficulty: Advanced
+minutes: 25
+technologies:
+- DuckDB
+- SQL
+- Parquet
+- Apache Kafka
+categories:
+- 10
+- 6
+- 11
+flow:
+- Catalogue log
+- CDC consumer
+- Stock view
+related:
+- DE-012
+- DE-002
+reference: https://duckdb.org/docs/stable/sql/functions/window_functions
+context: A shop retires a recalled product. A delayed update arrives after the deletion.
+expected: Only product 82 remains on sale with six units.
+symptom: Product 81 appears again with eight units.
+impact: The checkout could accept orders for recalled stock.
+question: Which clock defines the business order of events?
+hints:
+- Compare arrival and source sequence for product 81.
+- A delete carries ordering information even when the row disappears.
+finding: Source revision 3 deletes product 81 before revision 2 reaches the consumer.
+cause: The consumer ranks arrival time above the source revision.
+repair: Replay the retained event log by source revision, then apply deletes to the serving view.
+prevent: Persist deletion revisions at least through the maximum replay horizon. Reject conflicting
+  equal revisions.
+tradeoff: Longer retention costs space. The fixture assumes a monotonic source sequence per product.

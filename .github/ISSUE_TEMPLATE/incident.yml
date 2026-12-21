@@ -1,0 +1,36 @@
+name: Propose an incident
+description: Suggest an original fictional investigation.
+body:
+  - type: markdown
+    attributes:
+      value: Use invented data only. Exclude credentials, operational logs, company names and personal information.
+  - type: textarea
+    id: answer-0
+    attributes:
+      label: "Industry and business impact"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-1
+    attributes:
+      label: "What went wrong and which symptom appeared first?"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-2
+    attributes:
+      label: "Minimal synthetic example"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-3
+    attributes:
+      label: "What would prove recovery after a replay?"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-4
+    attributes:
+      label: "Official technical reference"
+    validations:
+      required: true

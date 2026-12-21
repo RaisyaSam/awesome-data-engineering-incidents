@@ -1,0 +1,39 @@
+id: DE-009
+title: The Column That Broke the Pipeline
+industry: Healthcare operations
+kind: simulation
+severity: P2
+difficulty: Intermediate
+minutes: 20
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 12
+- 7
+- 1
+- 22
+flow:
+- Supply exports
+- Union by name
+- Stock planner
+related:
+- DE-001
+- DE-006
+reference: https://duckdb.org/docs/stable/sql/query_syntax/setops
+context: A facilities team combines non-clinical supply counts from two export versions. No patient
+  data is involved.
+expected: Two facilities have 75 cartons between them.
+symptom: The new export contributes zero cartons despite a populated row.
+impact: Unnecessary replenishment would divert supplies from other sites.
+question: Which input version first reports a zero?
+hints:
+- Group non-null values by schema version.
+- Inspect both count fields before applying defaults.
+finding: Version 2 provides carton_count while version 1 provides cartons.
+cause: A union by name fills missing fields with null. A zero default hides the rename.
+repair: Normalise each recognised version and fail on missing values, conflicting fields or unknown
+  versions.
+prevent: Require contract tests across both sides of a rolling migration.
+tradeoff: Version overlap adds branching but allows a phased producer rollout.

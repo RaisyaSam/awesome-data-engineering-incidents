@@ -1,0 +1,39 @@
+id: DE-012
+title: The Latest Record Is Not Always the Correct Record
+industry: Subscription platforms
+kind: simulation
+severity: P2
+difficulty: Advanced
+minutes: 25
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 8
+- 10
+- 11
+- 6
+flow:
+- Plan revisions
+- Deduplication
+- Entitlements
+related:
+- DE-005
+- DE-008
+reference: https://duckdb.org/docs/stable/sql/functions/window_functions
+context: A customer changes plans twice in the same second. A replay reverses file order.
+expected: The authoritative revision 8 enables the team plan for account A.
+symptom: Two valid input orders produce different winners for A.
+impact: Users could lose purchased access after a replay.
+question: Can two different plans satisfy the latest timestamp rule?
+hints:
+- Find tied update times with distinct payloads.
+- Compare a forward and a reversed file order under the same timestamp rule.
+finding: Both plans share the same second. The earlier revision wins when its file is scanned
+  first.
+cause: A timestamp alone defines a partial order. The broken query models one legal tie order
+  using file position.
+repair: Use the producer revision to resolve ties and reject different payloads at the same revision.
+prevent: Permute arrivals in regression tests. Enforce a unique payload per key and revision.
+tradeoff: An arbitrary stable hash would be reproducible but cannot establish business authority.

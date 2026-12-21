@@ -1,0 +1,39 @@
+id: DE-002
+title: The Missing Nine Days
+industry: Transportation
+kind: simulation
+severity: P2
+difficulty: Intermediate
+minutes: 20
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 11
+- 4
+- 17
+- 14
+flow:
+- Daily trips
+- Cursor
+- Ridership mart
+related:
+- DE-004
+- DE-010
+reference: https://duckdb.org/docs/stable/sql/statements/transactions
+context: A transit operator loads daily boarding totals in pages.
+expected: All eleven service dates are present before the checkpoint reaches day eleven.
+symptom: Only the first and last dates appear and retries return no work.
+impact: Nine days of staffing data vanish before the next timetable review.
+question: What does the cursor actually certify?
+hints:
+- Find missing dates with a calendar spine.
+- Compare the highest date observed with the contiguous dates committed.
+finding: Days 2 through 10 are absent even though the cursor reads 11 January.
+cause: The worker uses the newest source date as the checkpoint after processing only the boundary
+  pages.
+repair: Fill the missing interval, validate all dates and advance the cursor within the publication
+  transaction.
+prevent: Track committed contiguous coverage and alarm on gaps even when max dates agree.
+tradeoff: A calendar spine requires an explicit service calendar for non-operating days.

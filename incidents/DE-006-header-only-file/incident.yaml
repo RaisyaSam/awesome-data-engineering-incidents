@@ -1,0 +1,43 @@
+id: DE-006
+title: The File Arrived, but the Data Didn't
+industry: Retail
+kind: simulation
+severity: P2
+difficulty: Beginner
+minutes: 15
+technologies:
+- DuckDB
+- SQL
+- Parquet
+- Python
+- Apache Airflow
+categories:
+- 1
+- 21
+- 4
+- 7
+- 14
+flow:
+- Regional CSVs
+- Delivery sensor
+- Daily sales
+related:
+- DE-001
+- DE-010
+reference: https://duckdb.org/docs/stable/data/csv/overview
+context: At 08:45 retail operations reports that yesterday’s sales dashboard is missing one region.
+  Four files arrived and the simulated Airflow run succeeded.
+expected: Four regions each supply 250 sales, for 1,000 rows.
+symptom: The dashboard shows 750 sales. All four file names are present.
+impact: The buyer has incomplete demand data for one region before the replenishment deadline.
+question: Which signal separates an empty delivery from a transformation loss?
+hints:
+- Compare file sizes across the four regions.
+- Count data rows beneath each header before following the warehouse query.
+finding: West has a valid header and no sale rows. Its downstream partition is also empty.
+cause: The exporter stopped after writing the header. The workflow checked presence alone.
+repair: Obtain a replacement West file from the simulated source. Validate the control count and
+  rebuild the affected day.
+prevent: Require per-region manifests and an explicit zero-sales declaration before accepting
+  an empty file.
+tradeoff: A fixed count fits this exercise only. Real thresholds must allow closures and seasonality.

@@ -1,0 +1,30 @@
+name: Report a bug
+description: Describe a reproducible local problem.
+body:
+  - type: markdown
+    attributes:
+      value: Use invented data only. Exclude credentials, operational logs, company names and personal information.
+  - type: textarea
+    id: answer-0
+    attributes:
+      label: "Incident ID or affected screen"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-1
+    attributes:
+      label: "Operating system and tool versions"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-2
+    attributes:
+      label: "Steps using only synthetic data"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-3
+    attributes:
+      label: "Expected and observed behaviour"
+    validations:
+      required: true

@@ -1,0 +1,155 @@
+# Your pipeline succeeded.<br>Your data is wrong.<br>What happens next?
+
+**Awesome Data Engineering Incidents** · An open collection of reproducible failures, investigation techniques and recovery strategies by [Raisya Sam](https://github.com/RaisyaSam).
+
+Break a pipeline. Investigate the evidence. Find the root cause. Fix it. Prove that it stays fixed.
+
+[Start a lab](#quick-start) · [You’re On Call](#on-call) · [Incident directory](#incident-directory) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md)
+
+![Incident Lab showing the regional sales challenge, filters and incident directory](assets/library.png)
+
+All 12 cases are **fictional simulations** using synthetic data. Each comes with a broken job, diagnostic SQL, a correction, a bounded replay and a regression test. You can investigate entirely in Markdown, run the CLI offline after installation or use the browser playground.
+
+## Quick start
+
+From a local checkout with Python 3.12 and Make on macOS or Linux, install into a dedicated environment. There is no package to fetch from PyPI for this project.
+
+```sh
+make setup
+source .venv/bin/activate
+incident-lab start DE-006
+incident-lab reproduce DE-006
+incident-lab diagnose DE-006
+```
+
+Decide what you would tell the retail team. Look in `.work/DE-006/` for the four CSVs, `state.db` and `live.parquet`. Then try a repair.
+
+```sh
+incident-lab hint DE-006
+incident-lab solution DE-006
+incident-lab recover DE-006
+incident-lab recover DE-006
+incident-lab verify DE-006
+incident-lab reset DE-006
+```
+
+A successful repair restores 1,000 sales, preserves history and produces the same rows on replay. A verification before repair should fail. Reproduction starts over for the selected ID. Reset removes only the lab's generated files.
+
+```sh
+incident-lab list
+incident-lab search "missing data"
+incident-lab list --technology spark
+incident-lab list --difficulty advanced
+incident-lab test --all
+```
+
+### Interactive preview
+
+With Node.js 22 or later and npm, run `make web` after setup. Open [the local investigation](http://127.0.0.1:8769/#on-call). Use `make serve` for subsequent visits and Ctrl+C to stop. The site bundles fonts, syntax highlighting and DuckDB-Wasm locally. Press `/` to search. Bookmarks and completion stay in this browser. A copied link requires another instance at the same address.
+
+<a id="on-call"></a>
+
+## You’re On Call
+
+**08:45 AM** · Retail operations cannot see one region in yesterday’s dashboard. Replenishment decisions are due. Which evidence would you ask for before authorising a rerun?
+
+| Airflow | Delivered | Expected | Loaded | Missing |
+|---|---:|---:|---:|---:|
+| SUCCESS | 4 of 4 | 1,000 | 750 | 250 |
+
+<details><summary>Inspect orchestration logs</summary>
+
+Simulated trace · 08:10 file arrival passed, 08:12 loaded 750 rows, 08:13 publication succeeded. No volume check ran.
+
+</details>
+<details><summary>Check file sizes</summary>
+
+Bytes from the synthetic delivery · @@SIZES@@.
+
+</details>
+<details><summary>Validate source rows</summary>
+
+North, East and South each contain 250 data rows. West contains zero.
+
+</details>
+<details><summary>Inspect warehouse partitions</summary>
+
+Three regions each contain 250 rows. West has no rows for this day.
+
+</details>
+<details><summary>Compare historical volumes</summary>
+
+The three earlier synthetic West deliveries contained 244, 259 and 251 sales.
+
+</details>
+<details><summary>Review the transformation</summary>
+
+The loader copies every delivered record without a join or region predicate.
+
+</details>
+<details><summary>Inspect the watermark</summary>
+
+The last complete day is D−2. All four arrivals belong to the requested D−1 window.
+
+</details>
+<details><summary>Reveal additional evidence</summary>
+
+West.csv ends immediately after `sale_id,region,units`. The control count is 250.
+
+</details>
+<details><summary>Hint 1</summary>
+
+Compare the smallest file with its peers.
+
+</details>
+<details><summary>Hint 2</summary>
+
+Count rows below each header before tracing the warehouse.
+
+</details>
+<details><summary>Would you retry, publish zero or request a replacement?</summary>
+
+A retry reads the same 750 rows. Publishing zero turns a missing observation into a business claim. The exporter stopped after the West header and the sensor only checked delivery. Request a replacement, reconcile it with the regional manifest and replay the day. Loaded sales go from **750 to 1,000** and missing rows from **250 to zero**. Require an explicit declaration for a genuinely quiet day.
+
+[Inspect the executable repair and its tests](incidents/DE-006-header-only-file/README.md)
+
+</details>
+
+## Featured investigations
+
+- **Reconciliation** · [How can four payments still total 8,600 cents when one is missing?](incidents/DE-003-balanced-missing-records/README.md)
+- **Backfills** · [How do you replay a date without doubling revenue?](incidents/DE-004-backfill-doubled-revenue/README.md)
+- **Distributed execution** · [What would persuade you to salt a key?](incidents/DE-007-spark-skew/README.md)
+
+@@INDEX@@
+
+## Incident architecture
+
+```mermaid
+flowchart LR
+  A[Synthetic source] --> B[Broken job]
+  B --> C[Active slice]
+  C --> D[Diagnostic query]
+  D --> E[Corrected candidate]
+  E --> F[Transactional replay]
+  F --> G{Exact rows and history intact?}
+  G -->|No, roll back| D
+  G -->|Yes| H[Commit and export Parquet]
+  I[Expected rows and protected history] --> G
+```
+
+[Design and severity guide](docs/design.md) · [Runtime instructions](docs/runtimes.md) · [Data contract](docs/interfaces.md) · [Validation record](docs/progress.md)
+
+## Learn, test and contribute
+
+Start with DE-001 and DE-006 to separate delivery from completeness. Investigate grain with DE-003 and DE-011. Try DE-002 and DE-004 before tackling ordering, skew and ties in DE-005, DE-007 and DE-012. For interview practice, explain the smallest safe repair, one counterexample and how you would prove that a retry is harmless.
+
+Run `make check` for tests, style, generated evidence and local links. Run `make browser` after the web build with Chrome installed. The opt-in `make docker`, `make kafka`, `make airflow` and `make spark` exercises are independent of the default CLI.
+
+Have another failure pattern? [Submit an original simulation](CONTRIBUTING.md) or pick a [first contribution](docs/review.md). Please read the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Limits and ownership
+
+Small deterministic fixtures make a failure inspectable. They do not measure production throughput. The SQL models simplify infrastructure. Optional single-machine companions cover Kafka, Airflow and Spark. There is no managed cloud execution. Never use operational credentials, logs or customer data. Review code before running a contribution.
+
+Maintained by **Raisya Sam** · [MIT licence](LICENSE) · [Changes](CHANGELOG.md) · [Third-party notices](docs/notices.md)

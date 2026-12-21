@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,
+  "required":["id","title","industry","severity","difficulty","minutes","technologies","categories","context","impact","symptom","expected","question","hints","finding","cause","repair","prevent","tradeoff","flow","reference","related","kind"],
+  "$defs":{"text":{"type":"string","minLength":4},"array":{"type":"array","uniqueItems":true,"minItems":1}},
+  "properties":{
+    "id":{"type":"string","pattern":"^DE-[0-9]{3}$"},"kind":{"const":"simulation"},
+    "title":{"$ref":"#/$defs/text"},"industry":{"$ref":"#/$defs/text"},
+    "severity":{"enum":["P1","P2","P3","P4"]},"difficulty":{"enum":["Beginner","Intermediate","Advanced","Expert"]},
+    "minutes":{"type":"integer","minimum":1,"maximum":240},
+    "technologies":{"$ref":"#/$defs/array","items":{"type":"string"}},
+    "categories":{"$ref":"#/$defs/array","items":{"type":"integer","minimum":1,"maximum":22}},
+    "context":{"$ref":"#/$defs/text"},"impact":{"$ref":"#/$defs/text"},"symptom":{"$ref":"#/$defs/text"},"expected":{"$ref":"#/$defs/text"},
+    "question":{"$ref":"#/$defs/text"},"hints":{"$ref":"#/$defs/array","minItems":2,"items":{"$ref":"#/$defs/text"}},
+    "finding":{"$ref":"#/$defs/text"},"cause":{"$ref":"#/$defs/text"},"repair":{"$ref":"#/$defs/text"},
+    "prevent":{"$ref":"#/$defs/text"},"tradeoff":{"$ref":"#/$defs/text"},
+    "flow":{"$ref":"#/$defs/array","minItems":3,"items":{"type":"string","pattern":"^[a-zA-Z0-9 /-]+$"}},
+    "reference":{"type":"string","pattern":"^https://[^ ]+$"},
+    "related":{"$ref":"#/$defs/array","items":{"type":"string","pattern":"^DE-[0-9]{3}$"}}
+  }
+}

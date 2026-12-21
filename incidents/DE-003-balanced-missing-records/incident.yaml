@@ -1,0 +1,39 @@
+id: DE-003
+title: Everything Balances, but Records Are Missing
+industry: Financial services
+kind: simulation
+severity: P1
+difficulty: Intermediate
+minutes: 20
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 13
+- 7
+- 14
+flow:
+- Transfer book
+- Clearing file
+- Settlement control
+related:
+- DE-004
+- DE-011
+reference: https://duckdb.org/docs/stable/sql/query_syntax/groupby
+context: A fictional clearing desk checks four transfer instructions in integer cents.
+expected: Every instruction has one payout and the total is 8,600 cents.
+symptom: Four entries and 8,600 cents pass the summary check. One recipient reports a missing
+  payout.
+impact: Release would leave one transfer unpaid and another paid twice.
+question: Which identities disappear when you group everything together?
+hints:
+- Check distinct transfer IDs, not just file references.
+- Pre-aggregate the clearing side before joining the book.
+finding: Transfer 12 is absent. Two references pay transfer 13. Each error is 2,100 cents in magnitude.
+cause: The control checks net totals without enforcing one payout per transfer.
+repair: Hold publication and request a confirmed replacement file. Reconcile both directions before
+  release.
+prevent: Monitor missing IDs, duplicate counts and gross absolute exposure separately.
+tradeoff: A one-to-one rule needs refinement for legitimate split settlements. This repair changes
+  the reporting copy only.

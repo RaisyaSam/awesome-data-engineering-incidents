@@ -1,0 +1,1 @@
+SELECT bin FROM bins EXCEPT SELECT bin FROM live;

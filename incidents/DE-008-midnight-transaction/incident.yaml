@@ -1,0 +1,37 @@
+id: DE-008
+title: The Midnight Transaction
+industry: Transportation
+kind: simulation
+severity: P2
+difficulty: Intermediate
+minutes: 15
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 18
+- 2
+- 13
+flow:
+- UTC taps
+- Service calendar
+- Fare report
+related:
+- DE-002
+- DE-012
+reference: https://duckdb.org/docs/stable/sql/functions/date
+context: A commuter taps in near midnight in Kuala Lumpur. The service day starts at local midnight.
+expected: The boundary falls at 16:00 UTC. One tap belongs to 31 May and two to 1 June.
+symptom: The first June tap appears on the May close.
+impact: Two accounting periods disagree at month end.
+question: At what instant does June start for this station?
+hints:
+- Keep the instant intact until the final date projection.
+- Compare taps one second either side of 16:00 UTC.
+finding: Tap 42 is exactly midnight locally but is still dated May in UTC.
+cause: The transform casts a UTC clock reading to a date before applying the station offset.
+repair: Apply the contracted UTC+08 offset before taking the date. Republish both days.
+prevent: Test month and year boundaries and carry the service zone with each station.
+tradeoff: A fixed offset is deliberately limited to this Malaysian fixture. Use named zones with
+  transition tests elsewhere.

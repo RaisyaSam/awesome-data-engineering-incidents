@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 210" fill="none">
+<defs>
+<pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".9" fill="#8980b0" opacity=".34"/></pattern>
+<g id="file" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+ <path fill="#171e2b" d="M-16-13 4-23 17-16V12L-4 23-16 16Z"/>
+ <path fill="#252b3e" d="M-4-7 17-16V12L-4 23Z"/><path d="m-16-13 12 6m5 5 10-5M1 4l10-5M1 10l6-3"/>
+</g>
+<g id="layer" stroke="#baa7e5" stroke-width="1.6" stroke-linejoin="round">
+ <path d="M-40 0 0-21 40 0v12L0 33l-40-21Z" fill="#28253e"/>
+ <path d="M-40 0 0 21 40 0 0-21Z" fill="#42385e"/><path d="M0 21V33M8 23l12-6"/>
+ <path d="m-31 11 6 3" stroke="#70d6b3" stroke-linecap="round" stroke-width="3"/>
+</g>
+</defs>
+<rect width="224" height="210" fill="url(#grid)"/>
+<g stroke="#70d6b3" stroke-dasharray="4 4" stroke-width="1.5"><path d="M54 35h28l42 28v30M54 80h24l33 22M54 125h56"/><path d="M54 170h23l40-29" stroke="#eab65c"/></g>
+<g color="#70d6b3"><use href="#file" x="36" y="35"/><use href="#file" x="36" y="80"/><use href="#file" x="36" y="125"/></g>
+<use href="#file" x="36" y="170" color="#eab65c"/>
+<path d="M96 41h15m-7-7v14m87-74v8M183 58h12m-6-6v12M133 176h9m-4-5v10" stroke="#b8a1d9" stroke-width="1.4"/>
+<use href="#layer" x="149" y="119"/><use href="#layer" x="149" y="99"/><use href="#layer" x="149" y="79"/>
+<ellipse cx="149" cy="79" rx="13" ry="6.5" stroke="#c4b2ee" stroke-width="1.5"/>
+<g transform="translate(95 156)"><path d="M-14 10 0-15 14 10Z" stroke="#eab65c" stroke-width="2" stroke-linejoin="round" fill="#392e23"/><path d="M0-5v6M0 5v.5" stroke="#ffcd7a" stroke-width="2.5" stroke-linecap="round"/></g></svg>

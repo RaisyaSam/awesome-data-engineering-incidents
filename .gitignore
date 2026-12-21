@@ -1,0 +1,16 @@
+.venv*/
+.work/
+.local/
+.DS_Store
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+website/vendor/
+artifacts/
+spark-warehouse/
+dist/
+build/
+.env

@@ -1,0 +1,40 @@
+id: DE-010
+title: The API That Stopped Halfway
+industry: Subscription platforms
+kind: simulation
+severity: P2
+difficulty: Intermediate
+minutes: 20
+technologies:
+- DuckDB
+- SQL
+- Parquet
+- Python
+categories:
+- 19
+- 1
+- 14
+- 11
+flow:
+- Cursor API
+- Page buffer
+- Licence register
+related:
+- DE-002
+- DE-006
+reference: https://duckdb.org/docs/stable/sql/query_syntax/with
+context: A subscription platform synchronises licence assignments over a paginated interface.
+expected: All six assignments must be visible and the last cursor must be terminal.
+symptom: The extractor reports success after three rows.
+impact: Support staff would revoke access for half the accounts.
+question: How does the extractor know it has reached the end?
+hints:
+- Compare the page journal with the provider control total.
+- Inspect the cursor returned by the last successful response.
+finding: The first response has a continuation token. A transient 503 interrupts the second request.
+cause: A failed fetch is treated as end of input and a partial buffer is published.
+repair: Retry the outstanding cursor, require a terminal response and validate the manifest before
+  swapping the buffer.
+prevent: Reject cursor loops and enforce a bounded retry budget. Preserve the previous snapshot
+  on exhaustion.
+tradeoff: Holding a complete snapshot requires staging space but prevents partial visibility.

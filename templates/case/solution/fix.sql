@@ -1,0 +1,1 @@
+CREATE OR REPLACE VIEW candidate AS SELECT bin FROM bins WHERE bin<=2;

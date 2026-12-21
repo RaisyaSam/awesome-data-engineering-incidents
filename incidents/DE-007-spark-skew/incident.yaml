@@ -1,0 +1,42 @@
+id: DE-007
+title: Why Is One Spark Task Still Running?
+industry: Aviation
+kind: simulation
+severity: P2
+difficulty: Advanced
+minutes: 30
+technologies:
+- DuckDB
+- SQL
+- Parquet
+- Apache Spark
+- Python
+categories:
+- 5
+- 15
+- 2
+flow:
+- Boardings
+- Shuffle
+- Airport totals
+related:
+- DE-011
+- DE-005
+reference: https://spark.apache.org/docs/3.5.7/sql-performance-tuning.html
+context: An airport network rebuilds connection counts. One hub dominates the workload.
+expected: Eight logical buckets should each receive at most 2,000 events while preserving origin
+  totals.
+symptom: One bucket gets 9,000 of the 10,000 events. Other workers finish early.
+impact: A single slow partition threatens the operations reporting deadline.
+question: Does adding partitions split rows that share the same key?
+hints:
+- Measure the maximum and median load rather than elapsed time alone.
+- Check the origin mix of the busiest bucket.
+finding: Nine in ten rows have the same origin. Hashing that key keeps the group together.
+cause: Partitioning on origin concentrates work at the hub. The SQL model counts work units, not
+  seconds.
+repair: Split by deterministic event salt, count partial groups, then recombine by origin.
+prevent: Inspect task input size and duration distributions. Re-run the native Spark companion
+  for actual partitions.
+tradeoff: A second aggregation has overhead. Salting helps decomposable operations under skew
+  and can hurt uniform workloads.

@@ -1,0 +1,14 @@
+*
+!incidents/
+!incident_lab/
+!tests/
+!conftest.py
+!pyproject.toml
+!templates/
+!docs/
+!scripts/
+!README.md
+!website/
+website/vendor
+**/__pycache__
+**/.pytest_cache

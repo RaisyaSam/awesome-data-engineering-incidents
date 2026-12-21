@@ -1,0 +1,37 @@
+id: DE-011
+title: The Join That Multiplied Everything
+industry: Logistics
+kind: simulation
+severity: P2
+difficulty: Intermediate
+minutes: 20
+technologies:
+- DuckDB
+- SQL
+- Parquet
+categories:
+- 2
+- 8
+- 3
+- 13
+flow:
+- Parcel lines
+- Scan enrichment
+- Weight report
+related:
+- DE-001
+- DE-004
+reference: https://duckdb.org/docs/stable/sql/query_syntax/from
+context: A carrier bills by parcel mass. Each shipment has multiple items and tracking scans.
+expected: Shipment A weighs 5 kg and B weighs 4 kg.
+symptom: The report shows 14 kg across five join rows.
+impact: Clients would be overcharged for parcels with several scans.
+question: What should one row mean before and after this join?
+hints:
+- Count rows by shipment in each input.
+- Join two lines to two scans by hand.
+finding: A produces four rows because each item matches both scans.
+cause: Both sides have repeated shipment keys. The join changes the grain before summing.
+repair: Aggregate lines per shipment and reduce scans to one latest timestamp first.
+prevent: Assert the grain on both sides and compare mass before and after enrichment.
+tradeoff: Pre-aggregation discards scan detail. Keep raw scans for tracing.

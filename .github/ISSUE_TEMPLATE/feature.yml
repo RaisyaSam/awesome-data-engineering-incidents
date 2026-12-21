@@ -1,0 +1,24 @@
+name: Request a feature
+description: Improve an investigation or the contributor experience.
+body:
+  - type: markdown
+    attributes:
+      value: Use invented data only. Exclude credentials, operational logs, company names and personal information.
+  - type: textarea
+    id: answer-0
+    attributes:
+      label: "Who is affected?"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-1
+    attributes:
+      label: "What would help them?"
+    validations:
+      required: true
+  - type: textarea
+    id: answer-2
+    attributes:
+      label: "How would we verify it?"
+    validations:
+      required: true

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incident-lab"
+version = "0.1.0"
+authors = [{name="Raisya Sam"}]
+description = "Reproducible data engineering incident investigations"
+requires-python = ">=3.11"
+dependencies = ["duckdb==1.4.4","PyYAML==6.0.3","jsonschema==4.25.1"]
+
+[project.optional-dependencies]
+dev = ["pytest==8.4.2","ruff==0.14.10"]
+
+[project.scripts]
+incident-lab = "incident_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["incident_lab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests","incidents"]
+addopts = "--import-mode=importlib"
+[tool.ruff]
+line-length = 100

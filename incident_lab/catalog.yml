@@ -1,0 +1,26 @@
+categories:
+  - Data ingestion
+  - Data transformation
+  - Data warehousing
+  - Workflow orchestration
+  - Distributed computing
+  - Streaming and event processing
+  - Data quality
+  - Data modelling
+  - Data lake and lakehouse
+  - Change data capture
+  - Incremental processing
+  - Schema evolution
+  - Data reconciliation
+  - Data observability
+  - Performance optimisation
+  - Cloud cost optimisation
+  - Data recovery and backfills
+  - Time zones and date handling
+  - API integration
+  - Database migrations
+  - File processing
+  - Data governance
+technologies: [Python, SQL, Apache Airflow, Apache Spark, Apache Kafka, Apache Flink, Snowflake, dbt, PostgreSQL, MySQL, DuckDB, AWS S3, Apache Iceberg, Delta Lake, Parquet, Docker, Kubernetes]
+difficulty: [Beginner, Intermediate, Advanced, Expert]
+severity: {P1: Critical, P2: High, P3: Medium, P4: Low}
