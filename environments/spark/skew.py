@@ -5,12 +5,7 @@ from time import perf_counter
 import os
 import sys
 
-os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
-os.environ["PYSPARK_PYTHON"] = sys.executable
-if "JAVA_HOME" not in os.environ:
-    import jdk4py
-
-    os.environ["JAVA_HOME"] = str(jdk4py.JAVA_HOME)
+import jdk4py
 from pyspark.sql import SparkSession
 
 
@@ -23,6 +18,10 @@ def profile(rows):
 
 
 if __name__ == "__main__":
+    # Keep the lab on Java 17 even when a host or CI runner exports a newer JVM.
+    os.environ["JAVA_HOME"] = str(jdk4py.JAVA_HOME)
+    os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
+    os.environ["PYSPARK_PYTHON"] = sys.executable
     spark = (
         SparkSession.builder.master("local[2]")
         .appName("DE-007")
@@ -30,6 +29,11 @@ if __name__ == "__main__":
         .getOrCreate()
     )
     try:
+        java_version = spark.sparkContext._jvm.java.lang.System.getProperty(
+            "java.specification.version"
+        )
+        print("Spark JVM", java_version)
+        assert java_version == "17", java_version
         spark.sparkContext.setLogLevel("ERROR")
         data = (
             spark.sparkContext.parallelize(range(10000), 8)

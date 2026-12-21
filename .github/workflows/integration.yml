@@ -12,6 +12,10 @@ jobs:
         target: [docker, kafka, airflow, spark, browser, links]
     steps:
       - uses: actions/checkout@v6
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultBranch
+          GIT_CONFIG_VALUE_0: main
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6

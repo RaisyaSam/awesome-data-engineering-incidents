@@ -1,5 +1,7 @@
 # Your pipeline succeeded.<br>Your data is wrong.<br>What happens next?
 
+[![Validate incident library](https://github.com/RaisyaSam/awesome-data-engineering-incidents/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/RaisyaSam/awesome-data-engineering-incidents/actions/workflows/validate.yml)
+
 **Awesome Data Engineering Incidents** · An open collection of reproducible failures, investigation techniques and recovery strategies by [Raisya Sam](https://github.com/RaisyaSam).
 
 Break a pipeline. Investigate the evidence. Find the root cause. Fix it. Prove that it stays fixed.
@@ -12,9 +14,11 @@ All 12 cases are **fictional simulations** using synthetic data. Each comes with
 
 ## Quick start
 
-From a local checkout with Python 3.12 and Make on macOS or Linux, install into a dedicated environment. There is no package to fetch from PyPI for this project.
+Use Git, Python 3.12 and Make on macOS or Linux. Clone the repository and install the CLI in its own virtual environment. If you already have a checkout, start with `make setup`.
 
 ```sh
+git clone https://github.com/RaisyaSam/awesome-data-engineering-incidents.git
+cd awesome-data-engineering-incidents
 make setup
 source .venv/bin/activate
 incident-lab start DE-006

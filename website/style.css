@@ -73,10 +73,8 @@ button,
 a,
 select {
   cursor: pointer;
-  transition:
-    background 0.16s,
-    color 0.16s,
-    border-color 0.16s;
+  /* Update foreground and background together during a theme switch. */
+  transition: border-color 0.16s;
 }
 a {
   text-decoration: none;

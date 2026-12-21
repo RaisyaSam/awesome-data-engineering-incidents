@@ -31,6 +31,10 @@
 - **Interviews** · Ask what competing explanation the evidence rules out, and which extra test would falsify the proposed fix.
 - **Maintenance** · The catalogue feeds Markdown and the browser. Drafts need review and a permanent ID before inclusion.
 
-## Publication boundary
+## Hosted verification
 
-This is a local release candidate. Hosted Actions, hosted static deployment, public issue rendering, real multi-host execution, other browsers and manual screen-reader testing remain unverified. Automated accessibility checks do not certify conformance. Before any authorised release, review the licence and reporting contact, verify the default-branch workflows and rendered diagrams, then add a genuine status badge. Verify a public site URL before advertising it.
+[Core validation](https://github.com/RaisyaSam/awesome-data-engineering-incidents/actions/workflows/validate.yml) runs on pushes and pull requests. The [integration matrix](https://github.com/RaisyaSam/awesome-data-engineering-incidents/actions/workflows/integration.yml) runs on demand and includes Docker, Kafka, Airflow, Spark, Chrome and public link checks. Compare the commit identifiers on both runs before treating a revision as fully tested.
+
+The first hosted run exposed a Java version mismatch and transient low contrast during a theme change. The Spark lab now checks that its JVM is Java 17. The browser test checks the brand colour immediately after each theme switch and runs the accessibility scan in both modes.
+
+The website runs locally. Hosted static deployment, public issue rendering, real multi-host execution, other browsers and manual screen-reader testing remain unverified. Automated accessibility checks do not certify conformance.

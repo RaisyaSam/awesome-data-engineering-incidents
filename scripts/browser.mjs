@@ -161,9 +161,20 @@ try {
     assert.match(await q("#proof").innerText(), /passed/);
     if (m.id === "DE-006") {
       await audit("detail");
-      await click("#mode");
-      await audit("detail-light");
-      await click("#mode");
+      // Check the first frame of each switch, before the slower axe scan.
+      for (const light of [true, false]) {
+        const matched = await page.evaluate((expectedLight) => {
+          document.querySelector("#mode").click();
+          return (
+            document.documentElement.classList.contains("light") ===
+              expectedLight &&
+            getComputedStyle(document.querySelector(".brand")).color ===
+              getComputedStyle(document.body).color
+          );
+        }, light);
+        assert(matched, "Brand contrast must follow the theme immediately");
+        if (light) await audit("detail-light");
+      }
       for (const sql of [
         "SHOW TABLES",
         "DESCRIBE live",
